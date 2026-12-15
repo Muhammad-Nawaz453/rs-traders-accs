@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Pulses Ledger</title>
+<meta name="claude:search" content="Demo business app for a pulses (dal) wholesaler. Record buying and selling deals, a daily cash book, vendor and buyer ledgers and a list of payments that are due. Green ledger-book look; similar to a Pakistani accounts desktop program.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#eaf1e6;--card:#fff;--ink:#1c2a21;--mut:#5d6f63;--line:#cfdac9;--pri:#2c5d3f;--prit:#fff;--warn:#9a6a10;--bad:#b3362b;--head:#e1eadc;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#131a15;--card:#1d2720;--ink:#e6efe8;--mut:#9db0a2;--line:#33443a;--pri:#2f6b46;--prit:#fff;--warn:#e0b04f;--bad:#f0877c;--head:#26332b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#131a15;--card:#1d2720;--ink:#e6efe8;--mut:#9db0a2;--line:#33443a;--pri:#2f6b46;--prit:#fff;--warn:#e0b04f;--bad:#f0877c;--head:#26332b;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+[hidden]{display:none!important}
+header{background:var(--pri);color:var(--prit);display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 16px}
+h1{font-size:20px;margin:0;letter-spacing:.2px}h2{font-size:16px;margin:0 0 10px}
+nav{display:flex;gap:2px;overflow-x:auto;background:var(--card);border-bottom:2px solid var(--pri);padding:0 8px}
+nav button{border:0;background:none;color:var(--mut);padding:11px 14px;font:inherit;font-weight:600;white-space:nowrap;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px}
+nav button.on{color:var(--pri);border-color:var(--pri)}
+@media(prefers-color-scheme:dark){nav button.on{color:#8fd3a8}}
+main{max-width:1100px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mut)}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:7px 8px;min-width:0}
+header select{background:var(--card)}
+.btn{background:var(--pri);color:var(--prit);border:0;border-radius:5px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer}
+.btn.alt{background:none;color:var(--pri);border:1px solid var(--pri)}
+@media(prefers-color-scheme:dark){.btn.alt{color:#8fd3a8;border-color:#8fd3a8}}
+:focus-visible{outline:2px solid var(--warn);outline-offset:2px}
+.sc{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:var(--head);font-size:13px}.n{text-align:right}
+.seg{display:flex;margin-bottom:12px}.seg button{flex:1;max-width:160px;padding:9px;font:inherit;font-weight:600;background:var(--card);color:var(--ink);border:1px solid var(--pri);cursor:pointer}
+.seg button.on{background:var(--pri);color:var(--prit)}
+.banner{padding:11px 14px;border-radius:8px;margin-bottom:14px;background:var(--head);font-weight:600}
+.banner.hot{background:var(--bad);color:#fff}
+.bad{color:var(--bad);font-weight:700}.warn{color:var(--warn);font-weight:700}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.two{grid-template-columns:1fr}}
+.tot{display:flex;justify-content:space-between;font-weight:700;padding:8px 9px;background:var(--head)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:10px}
+.tags span{display:inline-block;background:var(--head);border-radius:12px;padding:3px 10px;margin:0 6px 6px 0}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:6px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+</style></head>
+<body><div id="app"></div><div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const K='pulsesLedgerDemo1',MN='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const TODAY=new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const addD=(s,n)=>{const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const fd=s=>s?s.slice(8)+'-'+MN[+s.slice(5,7)-1]+'-'+s.slice(2,4):'';
+const n0=x=>Math.round(x).toLocaleString('en-PK');
+const MODES={credit:'Credit',cash:'Cash',advance:'Advance'};
+function seed(){const a=n=>addD(TODAY,n);return{biz:'RS Enterprise',did:3045,cid:4,
+parties:[{code:'8403',name:'Shahid',type:'vendor'},{code:'8410',name:'Ahmed Traders',type:'buyer'},{code:'8421',name:'Karachi Mart',type:'buyer'}],
+items:['Moong Dal','Mash Dal','Masoor Dal','Chana Dal'],sizes:['32 ton','25 ton','16 ton','12.5 ton','10 ton','9 ton'],
+deals:[{id:3041,kind:'buy',date:a(-30),code:'8403',item:'Moong Dal',size:'32 ton',qty:1,rate:7e6,total:7e6,mode:'advance',days:45,due:a(15)},
+{id:3042,kind:'sell',date:a(-25),code:'8410',item:'Mash Dal',size:'25 ton',qty:1,rate:55e5,total:55e5,mode:'credit',days:20,due:a(-5)},
+{id:3043,kind:'sell',date:a(-20),code:'8421',item:'Masoor Dal',size:'16 ton',qty:1,rate:32e5,total:32e5,mode:'credit',days:20,due:a(0)},
+{id:3044,kind:'sell',date:a(-3),code:'8410',item:'Chana Dal',size:'12.5 ton',qty:1,rate:24e5,total:24e5,mode:'cash',days:0,due:''}],
+cash:[{id:1,date:a(-30),code:'8403',amt:3e6,how:'Bank',chq:'',note:'Advance on bill #3041',deal:3041},
+{id:2,date:a(-3),code:'8410',amt:24e5,how:'Cash',chq:'',note:'Cash on bill #3044',deal:3044},
+{id:3,date:a(-10),code:'8410',amt:1e6,how:'Cheque',chq:'CH-5521',note:'Part payment'}]}}
+let S;try{S=JSON.parse(localStorage.getItem(K))}catch(e){}
+if(!S||!S.parties)S=seed();
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}};
+let tab='dues',kind='sell',mon='',cday=TODAY,L={code:'',from:'',to:'',mode:'all',pd:true,clr:'all'},DL=null;
+try{window.claude&&claude.use('downloads').then(x=>DL=x).catch(()=>{})}catch(e){}
+const nm=c=>(S.parties.find(p=>p.code==c)||{name:c}).name;
+const isB=c=>(S.parties.find(p=>p.code==c.code)||{}).type=='buyer';
+const sum=a=>a.reduce((s,c)=>s+c.amt,0);
+const opts=(a,sel)=>a.map(v=>`<option${v==sel?' selected':''}>${esc(v)}</option>`).join('');
+const popts=(t,sel)=>S.parties.filter(p=>!t||p.type==t).map(p=>`<option value="${esc(p.code)}"${p.code==sel?' selected':''}>${esc(p.code)} - ${esc(p.name)}</option>`).join('');
+const months=()=>[...new Set([...S.deals,...S.cash].map(x=>x.date.slice(0,7)))].sort().reverse();
+const mlabel=m=>MN[+m.slice(5)-1]+' '+m.slice(0,4),inMon=x=>!mon||x.date.startsWith(mon);
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2600)}
+/* a bill paid directly (cash or advance) is matched to that bill; free payments clear the oldest bills first */
+function calc(code){const ds=S.deals.filter(d=>d.code==code).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.id-b.id).map(d=>({...d}));
+const cs=S.cash.filter(c=>c.code==code);ds.forEach(d=>d.rem=d.total-sum(cs.filter(c=>c.deal==d.id)));
+let pool=sum(cs.filter(c=>!c.deal));ds.forEach(d=>{const x=Math.min(pool,Math.max(d.rem,0));d.rem-=x;pool-=x});
+const tot=sum(ds.map(d=>({amt:d.total})));return{ds,tot,paid:sum(cs),bal:tot-sum(cs)}}
+function csv(name,rows){const t=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');
+const bl=new Blob([t],{type:'text/csv'});if(!DL){const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=name;a.click();return}DL.save({filename:name,data:bl}).catch(()=>{})}
+const TABS=[['dues','Dues'],['sauda','Sauda'],['cash','Cash Book'],['ledger','Ledger'],['parties','Parties'],['setup','Items & Settings']];
+const V={
+dues(){const r=[];S.parties.forEach(p=>calc(p.code).ds.forEach(d=>{if(d.rem>0&&d.mode!='cash'&&d.due)r.push({...d,p})}));
+r.sort((a,b)=>a.due<b.due?-1:1);const df=d=>Math.round((Date.parse(d.due)-Date.parse(TODAY))/864e5),hot=r.filter(d=>df(d)<=0);
+return `<div class="banner${hot.length?' hot':''}">${hot.length?hot.length+' payment'+(hot.length>1?'s':'')+' due now: '+hot.map(d=>esc(d.p.name)).join(', '):'No payments are due today.'}</div>
+<div class="card"><h2>Pending payments</h2><div class="sc"><table><tr><th>Due date</th><th>Status</th><th>Party</th><th>Bill</th><th>Action</th><th class="n">Remaining</th><th></th></tr>${r.map(d=>{const x=df(d);return `<tr><td>${fd(d.due)}</td><td class="${x<0?'bad':x==0?'warn':''}">${x<0?-x+' days overdue':x==0?'Due today':'In '+x+' days'}</td><td>${esc(d.p.name)}</td><td>#${esc(d.no||d.id)}</td><td>${d.kind=='sell'?'Receive':'Pay'}</td><td class="n">${n0(d.rem)}</td><td><button class="btn alt" data-a="clr" data-v="${d.id}">Mark cleared</button></td></tr>`}).join('')||'<tr><td colspan="7">Nothing pending.</td></tr>'}</table></div></div>`},
+sauda(){const buy=kind=='buy',rm={};S.parties.forEach(p=>calc(p.code).ds.forEach(d=>rm[d.id]=d.rem));
+const rows=S.deals.filter(d=>d.kind==kind&&inMon(d)).sort((a,b)=>a.date<b.date?1:-1);
+return `<div class="seg"><button data-a="kind" data-v="sell" class="${buy?'':'on'}">Selling</button><button data-a="kind" data-v="buy" class="${buy?'on':''}">Buying</button></div>
+<div class="card"><h2>New ${buy?'purchase from a vendor':'sale to a buyer'}</h2><div class="grid">
+<label>Soda no<input id="f-no" placeholder="Auto"></label>
+<label>Date<input type="date" id="f-date" data-i="tot" value="${TODAY}"></label>
+<label>${buy?'Vendor':'Buyer'}<select id="f-code" data-i="tot">${popts(buy?'vendor':'buyer')}</select></label>
+<label>Pulse<input id="f-item" list="dl-items" placeholder="Pick or type"></label>
+<label>Container size<input id="f-size" list="dl-sizes" placeholder="Pick or type"></label>
+<label>Containers<input type="number" id="f-qty" data-i="tot" value="1" min="0" step="any"></label>
+<label>Rate per container<input type="number" id="f-rate" data-i="tot" min="0"></label>
+<label>Gross amount<input id="f-total" readonly></label>
+<label>Payment<select id="f-mode" data-i="tot"><option value="credit">Credit (udhaar)</option><option value="cash">Cash (paid now)</option><option value="advance">Advance</option></select></label>
+<label id="l-adv">Advance paid<input type="number" id="f-adv" min="0"></label>
+<label id="l-how">Paid by<select id="f-how"><option>Cash</option><option>Bank</option><option>Cheque</option></select></label>
+<label id="l-days">Due in days<input type="number" id="f-days" data-i="tot" value="30" min="0"></label>
+<label id="l-due">Due date<input id="f-due" readonly></label>
+<label>Serial no<input id="f-serial"></label><label>Condition<input id="f-cond"></label><label>Group / lot<input id="f-lot"></label><label>Salesman<input id="f-sman"></label>
+<label>Delivery date<input type="date" id="f-ddate"></label><label>Truck no and delivery details<input id="f-truck"></label><label>Watta %<input type="number" id="f-watta" data-i="tot" min="0" step="any"></label><label>Watta amount (-)<input id="f-kaat" readonly></label><label>Cartage (+)<input type="number" id="f-cart" data-i="tot" min="0"></label><label>Freight / discount (-)<input type="number" id="f-frt" data-i="tot" min="0"></label><label>Net invoice amount<input id="f-net" readonly></label><label>Previous due<input id="f-prev" readonly></label><label>Total next dues<input id="f-next" readonly></label><label>Remarks<input id="f-desc"></label></div>
+<button class="btn" data-a="addDeal">Save ${buy?'purchase':'sale'}</button></div>
+<datalist id="dl-items">${S.items.map(v=>`<option value="${esc(v)}">`).join('')}</datalist><datalist id="dl-sizes">${S.sizes.map(v=>`<option value="${esc(v)}">`).join('')}</datalist>
+<div class="card"><div class="row"><h2 style="margin:0">${buy?'Purchases':'Sales'} ${mon?'in '+mlabel(mon):''}</h2><button class="btn alt" data-a="csvDeals">Download CSV</button></div><div class="sc"><table><tr><th>Soda no</th><th>Serial no</th><th>Date</th><th>Party</th><th>Type</th><th>Item</th><th>Size</th><th class="n">Qty</th><th class="n">Rate</th><th class="n">Gross</th><th class="n">Watta %</th><th class="n">Net</th><th>Condition</th><th>Lot</th><th>Delivery date</th><th>Truck / delivery</th><th>Payment</th><th>Due date</th><th class="n">Remaining</th></tr>${rows.map(d=>`<tr><td>${esc(d.no||d.id)}</td><td>${esc(d.serial)}</td><td>${fd(d.date)}</td><td>${esc(nm(d.code))}</td><td>${d.kind=='buy'?'Purchase':'Sale'}</td><td>${esc(d.item)}</td><td>${esc(d.size)}</td><td class="n">${d.qty}</td><td class="n">${n0(d.rate)}</td><td class="n">${n0(d.gross||d.total)}</td><td class="n">${esc(d.watta)}</td><td class="n">${n0(d.total)}</td><td>${esc(d.cond)}</td><td>${esc(d.lot)}</td><td>${fd(d.ddate)}</td><td>${esc(d.truck)}</td><td>${MODES[d.mode]}</td><td>${fd(d.due)}</td><td class="n">${rm[d.id]>0?n0(rm[d.id]):'Cleared'}</td></tr>`).join('')||'<tr><td colspan="19">No entries yet.</td></tr>'}</table></div></div>`},
+cash(){const CB=S.cash.filter(c=>!c.clr),day=CB.filter(c=>c.date==cday),R=day.filter(isB),P=day.filter(c=>!isB(c)),bf=CB.filter(c=>c.date<cday);
+const open=sum(bf.filter(isB))-sum(bf.filter(c=>!isB(c))),side=(a,t)=>`<div class="sc"><table><tr><th>Code</th><th>Account</th><th>Detail</th><th class="n">${t}</th></tr>${a.map(c=>`<tr><td>${esc(c.code)}</td><td>${esc(nm(c.code))}</td><td>${esc([c.how,c.chq,c.cd&&'dated '+fd(c.cd),c.note].filter(Boolean).join(' '))}</td><td class="n">${n0(c.amt)}</td></tr>`).join('')||'<tr><td colspan="4">No entries</td></tr>'}</table></div>`;
+return `<div class="card"><h2>New cash book entry</h2><div class="grid">
+<label>Date<input type="date" id="c-date" value="${cday}"></label><label>Account<select id="c-code">${popts('')}</select></label>
+<label>Amount<input type="number" id="c-amt" min="0"></label><label>Paid by<select id="c-how"><option>Cash</option><option>Bank</option><option>Cheque</option></select></label>
+<label>Cheque or slip no<input id="c-chq"></label><label>Cheque date<input type="date" id="c-cd"></label><label>Note<input id="c-note"></label></div>
+<button class="btn" data-a="addCash">Save entry</button> <span style="color:var(--mut)">Buyers are receipts, vendors are payments.</span></div>
+<div class="card"><div class="row"><label>Book date<input type="date" data-i="cday" value="${cday}"></label><button class="btn alt" data-a="csvCash">Download CSV${mon?' ('+mlabel(mon)+')':''}</button></div>
+<div class="two"><div><h2>Receipts (buyers)</h2>${side(R,'Credit')}<div class="tot"><span>Total receipts</span><span>${n0(sum(R))}</span></div></div>
+<div><h2>Payments (vendors)</h2>${side(P,'Debit')}<div class="tot"><span>Total payments</span><span>${n0(sum(P))}</span></div></div></div>
+<div class="tot" style="margin-top:12px"><span>Cheques received ${n0(sum(R.filter(c=>c.how=='Cheque')))}</span><span>Cheques paid ${n0(sum(P.filter(c=>c.how=='Cheque')))}</span><span>Cash / bank ${n0(sum(R.filter(c=>c.how!='Cheque'))-sum(P.filter(c=>c.how!='Cheque')))}</span></div>
+<div class="tot" style="margin-top:6px"><span>Opening ${n0(open)}</span><span>Closing balance ${n0(open+sum(R)-sum(P))}</span></div></div>`},
+ledger(){const r=lrows(),b=r&&r.p.type=='buyer';return `<div class="card"><div class="grid"><label>Account<select data-i="lcode"><option value="">Choose...</option>${popts('',L.code)}</select></label>
+<label>From<input type="date" data-i="lfrom" value="${L.from}"></label><label>To<input type="date" data-i="lto" value="${L.to}"></label><label>Cheques<select data-i="lclr"><option value="all">All</option><option value="ok"${L.clr=='ok'?' selected':''}>Cleared</option><option value="no"${L.clr=='no'?' selected':''}>Not cleared</option></select></label><label>Post-dated cheques<input type="checkbox" data-i="lpd"${L.pd?' checked':''}></label>
+<label>Show<select data-i="lmode"><option value="all">All deals</option>${Object.entries(MODES).map(([k,v])=>`<option value="${k}"${L.mode==k?' selected':''}>${v} only</option>`).join('')}</select></label></div>
+${r?`<button class="btn alt" data-a="csvLedger">Download CSV</button>${r.end>0?` <button class="btn" data-a="clrAll">Mark all dues cleared</button>`:''}`:''}</div>
+${r?`<div class="card"><h2>${esc(r.p.name)} (${esc(r.p.code)}) - ${r.p.type}</h2><div class="sc"><table><tr><th>Date</th><th>VNO</th><th>Description</th><th>Clr</th><th>Chq #</th><th class="n">Debit</th><th class="n">Credit</th><th class="n">Balance</th><th>Source</th></tr>
+<tr><td colspan="7">Balance brought forward</td><td class="n">${bs(r.bf,b)}</td><td></td></tr>${r.ev.map(e=>`<tr><td>${fd(e.date)}</td><td>${esc(e.vno)}</td><td>${esc(e.desc)}</td><td>${e.chq?`<input type="checkbox" data-a="chqok" data-v="${e.cid}"${e.ok?' checked':''}>`:''}</td><td>${esc(e.cno)}</td><td class="n">${q(b?e.bill:e.paid)}</td><td class="n">${q(b?e.paid:e.bill)}</td><td class="n">${bs(e.bal,b)}</td><td>${e.ref}</td></tr>`).join('')}</table></div>
+<div class="tot" style="margin-top:10px"><span>${r.p.type=='buyer'?'Buyer owes you':'You owe vendor'}</span><span>${r.end==0?'Nil - all cleared':bs(r.end,b)}</span></div></div>`:'<div class="card">Choose an account to see its ledger.</div>'}`},
+parties(){const nx=Math.max(1000,...S.parties.map(p=>+p.code||0))+1;return `<div class="card"><h2>Add vendor or buyer</h2><div class="grid">
+<label>Fixed code<input id="p-code" value="${nx}"></label><label>Name<input id="p-name"></label><label>Type<select id="p-type"><option value="vendor">Vendor</option><option value="buyer">Buyer</option></select></label></div>
+<button class="btn" data-a="addParty">Add party</button></div>
+<div class="card"><div class="sc"><table><tr><th>Code</th><th>Name</th><th>Type</th><th class="n">Balance</th><th></th></tr>${S.parties.map(p=>`<tr><td>${esc(p.code)}</td><td>${esc(p.name)}</td><td>${p.type}</td><td class="n">${n0(calc(p.code).bal)}</td><td><button class="btn alt" data-a="open" data-v="${esc(p.code)}">Ledger</button></td></tr>`).join('')}</table></div></div>`},
+setup(){return `<div class="card"><h2>Business name</h2><label><input data-i="biz" value="${esc(S.biz)}"></label></div>
+<div class="card"><h2>Pulses</h2><div class="tags">${S.items.map(v=>`<span>${esc(v)}</span>`).join('')}</div><div class="row"><label>New pulse<input id="s-item"></label><button class="btn" data-a="addItem">Add</button></div></div>
+<div class="card"><h2>Container sizes</h2><div class="tags">${S.sizes.map(v=>`<span>${esc(v)}</span>`).join('')}</div><div class="row"><label>New size<input id="s-size" placeholder="e.g. 10 ton"></label><button class="btn" data-a="addSize">Add</button></div>
+<p style="color:var(--mut);margin:0">Any size can also be typed directly while entering a deal.</p></div>`}};
+const bs=(x,b)=>n0(Math.abs(x))+((x>=0)==b?' DB':' CR'),q=x=>x?n0(x):'';
+function lrows(){const p=S.parties.find(p=>p.code==L.code);if(!p)return null;
+const ds=S.deals.filter(d=>d.code==p.code&&(L.mode=='all'||d.mode==L.mode)),ids=new Set(ds.map(d=>d.id)),cs=S.cash.filter(c=>c.code==p.code&&(L.mode=='all'||ids.has(c.deal))&&(L.pd||!(c.how=='Cheque'&&c.cd>TODAY)));
+let ev=[...ds.map(d=>({date:d.date,o:d.id,ref:'Sauda',vno:d.no||d.id,desc:`${d.item}, ${d.qty} x ${d.size} @ ${n0(d.rate)} (${MODES[d.mode]}${d.due?', due '+fd(d.due):''})`,bill:d.total,paid:0})),
+...cs.map(c=>({date:c.date,o:c.id+1e6,ref:c.clr?'Cleared':'Cash book',vno:'C'+c.id,cid:c.id,chq:c.how=='Cheque',ok:c.ok,cno:c.chq,desc:[c.how,c.chq,c.note].filter(Boolean).join(' '),bill:0,paid:c.amt}))].sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.o-b.o);
+let bf=0;ev=ev.filter(e=>{if(L.from&&e.date<L.from){bf+=e.bill-e.paid;return false}return !L.to||e.date<=L.to});
+let b=bf;ev.forEach(e=>{b+=e.bill-e.paid;e.bal=b});if(L.clr=='ok')ev=ev.filter(e=>!e.chq||e.ok);if(L.clr=='no')ev=ev.filter(e=>e.chq&&!e.ok);return{p,ev,bf,end:b}}
+function upd(){const g=i=>$('#f-'+i);if(!g('total'))return;const m=g('mode').value;const gr=(+g('qty').value||0)*(+g('rate').value||0),kt=gr*(+g('watta').value||0)/100,nt=gr-kt+(+g('cart').value||0)-(+g('frt').value||0),pv=g('code').value?calc(g('code').value).bal:0;g('total').value=n0(gr);g('kaat').value=n0(kt);g('net').value=n0(nt);g('prev').value=n0(pv);g('next').value=n0(pv+nt);
+$('#l-adv').hidden=m!='advance';$('#l-how').hidden=m=='credit';$('#l-days').hidden=$('#l-due').hidden=m=='cash';g('due').value=fd(addD(g('date').value||TODAY,+g('days').value||0))}
+const addTo=(k,v)=>{v=v.trim();if(v&&!S[k].some(x=>x.toLowerCase()==v.toLowerCase()))S[k].push(v)};
+const A={
+tab(b){tab=b.dataset.v;draw()},kind(b){kind=b.dataset.v;draw()},
+addDeal(){const g=i=>$('#f-'+i).value,qty=+g('qty'),rate=+g('rate'),gross=qty*rate,kaat=gross*(+g('watta')||0)/100,total=gross-kaat+(+g('cart')||0)-(+g('frt')||0),mode=g('mode');
+if(!g('code')||!g('date')||!g('item').trim()||!g('size').trim()||!(total>0))return toast('Add a party, pulse, size, containers and rate first.');
+const adv=mode=='advance'?+g('adv')||0:mode=='cash'?total:0;if(adv>total)return toast('Advance is more than the total.');
+const id=S.did++,d={id,no:g('no').trim()||String(id),kind,date:g('date'),code:g('code'),item:g('item').trim(),size:g('size').trim(),qty,rate,total,mode,days:mode=='cash'?0:+g('days')||0,serial:g('serial').trim(),cond:g('cond').trim(),ddate:g('ddate'),gross,kaat,cart:+g('cart')||0,frt:+g('frt')||0,lot:g('lot').trim(),sman:g('sman').trim(),desc:g('desc').trim(),truck:g('truck').trim(),watta:g('watta')};
+d.due=mode=='cash'?'':addD(d.date,d.days);S.deals.push(d);addTo('items',d.item);addTo('sizes',d.size);
+if(adv>0)S.cash.push({id:S.cid++,date:d.date,code:d.code,amt:adv,how:g('how'),chq:'',note:(mode=='cash'?'Cash':'Advance')+' on bill #'+d.id,deal:d.id});
+save();draw();toast('Saved bill #'+d.id)},
+addCash(){const g=i=>$('#c-'+i).value,amt=+g('amt');if(!g('code')||!g('date')||!(amt>0))return toast('Choose an account and enter an amount.');
+S.cash.push({id:S.cid++,date:g('date'),code:g('code'),amt,how:g('how'),chq:g('chq').trim(),cd:g('cd'),note:g('note').trim()});cday=g('date');save();draw();toast('Entry saved')},
+addParty(){const c=$('#p-code').value.trim(),n=$('#p-name').value.trim();if(!c||!n)return toast('Enter a code and a name.');
+if(S.parties.some(p=>p.code==c))return toast('That code is already used.');S.parties.push({code:c,name:n,type:$('#p-type').value});save();draw();toast('Party added')},
+addItem(){addTo('items',$('#s-item').value);save();draw()},addSize(){addTo('sizes',$('#s-size').value);save();draw()},
+open(b){L.code=b.dataset.v;tab='ledger';draw()},
+chqok(b){const c=S.cash.find(x=>x.id==b.dataset.v);if(c){c.ok=!c.ok;save();draw()}},
+clr(b){const d=S.deals.find(x=>x.id==b.dataset.v);if(!d)return;const r=calc(d.code).ds.find(x=>x.id==d.id).rem;if(r>0)S.cash.push({id:S.cid++,date:TODAY,code:d.code,amt:r,how:'',chq:'',note:'Marked cleared',deal:d.id,clr:1});save();draw();toast('Soda '+(d.no||d.id)+' marked cleared')},
+clrAll(){const p=L.code;calc(p).ds.forEach(d=>{if(d.rem>0)S.cash.push({id:S.cid++,date:TODAY,code:p,amt:d.rem,how:'',chq:'',note:'Marked cleared',deal:d.id,clr:1})});save();draw();toast('All dues cleared for '+nm(p))},
+csvDeals(){csv(`sauda-${mon||'all'}.csv`,[['Soda no','Date','Purchase/Sale','Code','Party','Pulse','Size','Qty','Rate','Net total','Payment','Due date','Serial no','Condition','Delivery date','Truck / delivery','Watta %','Gross','Watta amount','Cartage','Freight / discount','Lot','Salesman','Remarks'],...S.deals.filter(inMon).map(d=>[d.no||d.id,d.date,d.kind=='buy'?'Purchase':'Sale',d.code,nm(d.code),d.item,d.size,d.qty,d.rate,d.total,MODES[d.mode],d.due,d.serial,d.cond,d.ddate,d.truck,d.watta,d.gross||d.total,d.kaat||0,d.cart||0,d.frt||0,d.lot,d.sman,d.desc])])},
+csvCash(){csv(`cash-book-${mon||'all'}.csv`,[['Date','Code','Account','Side','Amount','Method','Cheque no','Note'],...S.cash.filter(c=>!c.clr&&inMon(c)).map(c=>[c.date,c.code,nm(c.code),isB(c)?'Receipt':'Payment',c.amt,c.how,c.chq,c.note])])},
+csvLedger(){const r=lrows();csv(`ledger-${r.p.code}.csv`,[['Date','Ref','Description','Billed','Paid','Balance'],['','','Balance brought forward','','',r.bf],...r.ev.map(e=>[e.date,e.ref,e.desc,e.bill,e.paid,e.bal])])}};
+function draw(){document.title=S.biz+' - Pulses Ledger';
+$('#app').innerHTML=`<header><h1>${esc(S.biz)}</h1><select data-i="mon" aria-label="Month"><option value="">All months</option>${months().map(m=>`<option value="${m}"${m==mon?' selected':''}>${mlabel(m)}</option>`).join('')}</select></header>
+<nav>${TABS.map(([k,l])=>`<button data-a="tab" data-v="${k}" class="${k==tab?'on':''}">${l}</button>`).join('')}</nav><main>${V[tab]()}</main>`;upd()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a](b)});
+document.addEventListener('input',e=>{const t=e.target,i=t.dataset.i;if(!i)return;
+if(i=='tot')upd();else if(i=='mon'){mon=t.value;draw()}else if(i=='cday'){if(t.value){cday=t.value;draw()}}
+else if(i=='biz'){S.biz=t.value||'My Business';save();document.title=S.biz+' - Pulses Ledger';const h=$('h1');if(h)h.textContent=S.biz}
+else if(i=='lpd'){L.pd=t.checked;draw()}else{L[{lcode:'code',lfrom:'from',lto:'to',lmode:'mode',lclr:'clr'}[i]]=t.value;draw()}});
+draw();
+</script></body></html>
